@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Roomba 536 • Theo dõi từ xa</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f1f5f9; margin: 0; padding: 18px; color: #0f172a; }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 4px 14px rgba(15,23,42,0.08); margin-bottom: 14px; }
+    h2 { margin: 0 0 12px 0; font-size: 20px; }
+    h3 { margin: 0 0 10px 0; font-size: 16px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; }
+    .label { font-size: 12px; color: #64748b; }
+    .val { font-size: 18px; font-weight: bold; margin-top: 4px; }
+    .warn { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+    .ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+    .list { max-height: 220px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc; font-size: 13px; line-height: 1.5; }
+    .item { padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+    .item:last-child { border-bottom: none; }
+    .meta { font-size: 12px; color: #64748b; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2>Roomba 536 • Giám sát Pin & Phiên quét</h2>
+      <div id="statusBanner" class="box ok" style="margin-bottom:12px;">Đang tải dữ liệu từ Firebase...</div>
+      <div class="grid">
+        <div class="box">
+          <div class="label">Điện áp hiện tại</div>
+          <div id="vNow" class="val">-- V</div>
+        </div>
+        <div class="box">
+          <div class="label">Mức pin ước tính</div>
+          <div id="pctNow" class="val">--%</div>
+        </div>
+        <div class="box">
+          <div class="label">Trạng thái</div>
+          <div id="stateNow" class="val" style="font-size:15px;">--</div>
+        </div>
+      </div>
+      <div id="extraInfo" class="meta"></div>
+    </div>
+
+    <div class="card">
+      <h3>Log điện áp từng phút gần đây</h3>
+      <div id="minuteLogs" class="list">Đang tải...</div>
+    </div>
+
+    <div class="card">
+      <h3>Lịch sử các phiên quét</h3>
+      <div id="sessionLogs" class="list">Đang tải...</div>
+    </div>
+  </div>
+
+  <script>
+    const DB_URL = "https://quan-ly-irobot-default-rtdb.asia-southeast1.firebasedatabase.app/roomba536.json";
+
+    async function loadData() {
+      try {
+        const res = await fetch(DB_URL + "?t=" + Date.now());
+        const data = await res.json();
+        if (!data) {
+          document.getElementById("statusBanner").textContent = "Chưa có dữ liệu trên Firebase.";
+          return;
+        }
+
+        const st = data.status || {};
+        const warn = Boolean(st.bat_warn);
+        const banner = document.getElementById("statusBanner");
+        banner.className = "box " + (warn ? "warn" : "ok");
+        banner.innerHTML = `<b>${st.bat_type || "Pin"}</b> • ${warn ? "Đề nghị thay pin" : "Pin tốt"} — ${st.bat_reason || ""}`;
+
+        document.getElementById("vNow").textContent = `${Number(st.voltage ?? 0).toFixed(2)} V`;
+        document.getElementById("pctNow").textContent = `${st.bat_pct ?? 0}%`;
+        document.getElementById("stateNow").textContent = st.state || "--";
+
+        document.getElementById("extraInfo").innerHTML =
+          `Cập nhật: <b>${st.updated_at || "--"}</b> | ` +
+          `Phiên gần nhất: <b>${st.last_run_min ?? 0} phút</b> (tiêu thụ ${st.last_pct_used ?? 0}%, ` +
+          `${Number(st.last_v_start ?? 0).toFixed(1)}V → ${Number(st.last_v_end ?? 0).toFixed(1)}V) | ` +
+          `Lần kích: ${st.last_action || "--"}`;
+
+        const minObj = data.minute_logs || {};
+        const minItems = Object.values(minObj).slice(-60).reverse();
+        document.getElementById("minuteLogs").innerHTML = minItems.length
+          ? minItems.map(x => `<div class="item"><b>Phút ${x.minute}</b> (${x.time}): <b>${Number(x.voltage).toFixed(2)}V</b> (${x.bat_pct}%) — ${x.note || ""}</div>`).join("")
+          : "Chưa có log từng phút.";
+
+        const sesObj = data.sessions || {};
+        const sesItems = Object.values(sesObj).reverse();
+        document.getElementById("sessionLogs").innerHTML = sesItems.length
+          ? sesItems.map(s => `<div class="item"><b>${s.finished_at}</b>: ${s.run_minutes} phút • Tiêu thụ ${s.pct_used}% (${Number(s.v_start).toFixed(1)}V → ${Number(s.v_end).toFixed(1)}V) • <i>${s.source || ""}</i></div>`).join("")
+          : "Chưa có lịch sử phiên.";
+      } catch (err) {
+        document.getElementById("statusBanner").textContent = "Lỗi tải dữ liệu: " + err.message;
+      }
+    }
+
+    loadData();
+    setInterval(loadData, 15000);
+  </script>
+</body>
+</html>
