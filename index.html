@@ -3,31 +3,36 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roomba 536 • Điều khiển & Giám sát từ xa</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <title>Roomba 536 • Điều khiển & Giám sát Pin</title>
   <style>
     body { font-family: Arial, sans-serif; background: #f1f5f9; margin: 0; padding: 16px; color: #0f172a; }
     .wrap { max-width: 720px; margin: 0 auto; }
-    .card { background: #fff; border-radius: 12px; padding: 18px; box-shadow: 0 4px 14px rgba(15,23,42,0.08); margin-bottom: 14px; }
-    h2 { margin: 0 0 12px 0; font-size: 20px; }
-    h3 { margin: 0 0 10px 0; font-size: 16px; }
+    .card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 4px 14px rgba(15,23,42,0.08); margin-bottom: 14px; }
+    h2 { margin: 0 0 12px 0; font-size: 22px; }
+    h3 { margin: 0 0 10px 0; font-size: 17px; }
     .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
-    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; }
+    .box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px; }
     .label { font-size: 12px; color: #64748b; }
-    .val { font-size: 18px; font-weight: bold; margin-top: 4px; }
+    .val { font-size: 20px; font-weight: bold; margin-top: 4px; }
     .warn { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
     .ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
-    .btn-row { display: flex; gap: 10px; margin-top: 12px; }
-    .btn { flex: 1; padding: 12px; border: none; border-radius: 8px; font-size: 14px; font-weight: bold; color: #fff; cursor: pointer; }
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    button { border: none; border-radius: 10px; padding: 12px 14px; font-size: 14px; font-weight: bold; cursor: pointer; color: #fff; }
     .btn-clean { background: #16a34a; }
     .btn-dock { background: #0284c7; }
-    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .cmd-msg { font-size: 12px; color: #0369a1; margin-top: 8px; min-height: 16px; }
-    .chart-box { position: relative; height: 240px; width: 100%; }
-    .list { max-height: 220px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px; background: #f8fafc; font-size: 13px; line-height: 1.5; }
-    .item { padding: 4px 0; border-bottom: 1px dashed #e2e8f0; }
+    .btn-clean:active, .btn-dock:active { opacity: 0.85; }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .flt-btn { background: #e2e8f0; color: #1e293b; padding: 7px 11px; font-size: 12px; border-radius: 8px; font-weight: bold; }
+    .flt-btn.active { background: #0f172a; color: #fff; }
+    .list { max-height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; background: #f8fafc; font-size: 13px; line-height: 1.55; }
+    .item { padding: 6px 0; border-bottom: 1px dashed #e2e8f0; }
     .item:last-child { border-bottom: none; }
-    .meta { font-size: 12px; color: #64748b; margin-top: 8px; }
+    .tag-up { color: #059669; font-weight: bold; }
+    .tag-down { color: #dc2626; font-weight: bold; }
+    .tag-flat { color: #64748b; }
+    .meta { font-size: 12px; color: #64748b; margin-top: 10px; line-height: 1.5; }
+    .chart-wrap { width: 100%; overflow-x: auto; }
+    canvas { width: 100%; height: 220px; display: block; }
   </style>
 </head>
 <body>
@@ -35,6 +40,7 @@
     <div class="card">
       <h2>Roomba 536 • Điều khiển & Giám sát Pin</h2>
       <div id="statusBanner" class="box ok" style="margin-bottom:12px;">Đang tải dữ liệu từ Firebase...</div>
+
       <div class="grid">
         <div class="box">
           <div class="label">Điện áp hiện tại</div>
@@ -46,27 +52,35 @@
         </div>
         <div class="box">
           <div class="label">Trạng thái</div>
-          <div id="stateNow" class="val" style="font-size:15px;">--</div>
+          <div id="stateNow" class="val" style="font-size:16px;">--</div>
         </div>
       </div>
 
       <div class="btn-row">
-        <button id="btnClean" class="btn btn-clean" onclick="sendRemoteCmd('CLEAN')">KÍCH CLEAN TỪ XA</button>
-        <button id="btnDock" class="btn btn-dock" onclick="sendRemoteCmd('DOCK')">GỌI VỀ DOCK TỪ XA</button>
+        <button type="button" class="btn-clean" onclick="sendRemoteCommand('CLEAN')">KÍCH CLEAN TỪ XA</button>
+        <button type="button" class="btn-dock" onclick="sendRemoteCommand('DOCK')">GỌI VỀ DOCK TỪ XA</button>
       </div>
-      <div id="cmdStatus" class="cmd-msg"></div>
+
+      <div id="cmdStatus" class="meta"></div>
       <div id="extraInfo" class="meta"></div>
     </div>
 
     <div class="card">
-      <h3>Biểu đồ đường điện áp (V) theo từng phút</h3>
-      <div class="chart-box">
-        <canvas id="voltageChart"></canvas>
+      <h3>Biểu đồ đường điện áp (V) theo từng phút (tối đa 240 điểm)</h3>
+      <div class="chart-wrap">
+        <canvas id="voltageChart" width="660" height="220"></canvas>
       </div>
     </div>
 
     <div class="card">
-      <h3>Log điện áp từng phút gần đây</h3>
+      <h3>Log điện áp từng phút & so sánh biến thiên (tối đa 240 dòng)</h3>
+      <div class="filter-bar">
+        <button type="button" class="flt-btn active" id="flt-all" onclick="setLogFilter('all')">Tất cả (240)</button>
+        <button type="button" class="flt-btn" id="flt-start" onclick="setLogFilter('start')">Đầu phiên (P1–10)</button>
+        <button type="button" class="flt-btn" id="flt-dock" onclick="setLogFilter('dock')">Vùng về Dock (~P55)</button>
+        <button type="button" class="flt-btn" id="flt-rise" onclick="setLogFilter('rise')">Điểm áp tăng / nghi về Dock</button>
+        <button type="button" class="flt-btn" id="flt-end" onclick="setLogFilter('end')">Cuối phiên</button>
+      </div>
       <div id="minuteLogs" class="list">Đang tải...</div>
     </div>
 
@@ -78,18 +92,17 @@
 
   <script>
     const BASE_URL = "https://quan-ly-irobot-default-rtdb.asia-southeast1.firebasedatabase.app/roomba536";
-    let voltChart = null;
+    const DB_URL = BASE_URL + ".json";
+    const CMD_URL = BASE_URL + "/command.json";
 
-    async function sendRemoteCmd(action) {
-      const btnC = document.getElementById("btnClean");
-      const btnD = document.getElementById("btnDock");
-      const msg = document.getElementById("cmdStatus");
-      btnC.disabled = true;
-      btnD.disabled = true;
-      msg.textContent = `Đang gửi lệnh ${action} lên Firebase...`;
+    let allMinuteItems = [];
+    let currentLogFilter = "all";
 
+    async function sendRemoteCommand(action) {
+      const cmdEl = document.getElementById("cmdStatus");
+      cmdEl.textContent = `Đang gửi lệnh ${action} tới ESP32...`;
       try {
-        const res = await fetch(`${BASE_URL}/command.json`, {
+        await fetch(CMD_URL, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -97,57 +110,157 @@
             requested_at: new Date().toLocaleString("vi-VN")
           })
         });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        msg.textContent = `Đã gửi lệnh ${action}. ESP32 sẽ thực thi trong vòng ~5 giây.`;
+        cmdEl.textContent = `Đã gửi lệnh ${action}. ESP32 sẽ thực thi trong vòng 5 giây.`;
       } catch (e) {
-        msg.textContent = "Lỗi gửi lệnh: " + e.message;
-      } finally {
-        setTimeout(() => { btnC.disabled = false; btnD.disabled = false; }, 3000);
+        cmdEl.textContent = "Lỗi gửi lệnh: " + e.message;
       }
     }
 
-    function renderChart(items) {
-      const labels = items.map(x => `P${x.minute}`);
-      const values = items.map(x => Number(x.voltage));
-      const ctx = document.getElementById("voltageChart").getContext("2d");
+    function setLogFilter(mode) {
+      currentLogFilter = mode;
+      document.querySelectorAll(".flt-btn").forEach(b => b.classList.remove("active"));
+      const activeBtn = document.getElementById("flt-" + mode);
+      if (activeBtn) activeBtn.classList.add("active");
+      renderMinuteLogs();
+    }
 
-      if (voltChart) {
-        voltChart.data.labels = labels;
-        voltChart.data.datasets[0].data = values;
-        voltChart.update();
+    function enrichMinuteItems(rawItems) {
+      if (!rawItems.length) return [];
+      const firstV = Number(rawItems[0].voltage ?? 0);
+      return rawItems.map((item, idx) => {
+        const v = Number(item.voltage ?? 0);
+        const prevV = idx > 0 ? Number(rawItems[idx - 1].voltage ?? v) : v;
+        const delta1m = idx > 0 ? (v - prevV) : 0;
+        const deltaStart = v - firstV;
+        return {
+          ...item,
+          vNum: v,
+          delta1m,
+          deltaStart
+        };
+      });
+    }
+
+    function getDockFocusMinute(items) {
+      const dockHit = items.find(x =>
+        /dock|sạc|chốt/i.test(String(x.note || "")) && Number(x.minute || 0) > 5
+      );
+      if (dockHit) return Number(dockHit.minute);
+
+      const riseHit = items.find(x => Number(x.minute || 0) >= 15 && x.delta1m >= 0.12);
+      if (riseHit) return Number(riseHit.minute);
+
+      return 55;
+    }
+
+    function renderMinuteLogs() {
+      const container = document.getElementById("minuteLogs");
+      if (!allMinuteItems.length) {
+        container.innerHTML = "Chưa có log từng phút.";
         return;
       }
 
-      voltChart = new Chart(ctx, {
-        type: "line",
-        data: {
-          labels: labels,
-          datasets: [{
-            label: "Điện áp pin (V)",
-            data: values,
-            borderColor: "#2563eb",
-            backgroundColor: "rgba(37, 99, 235, 0.12)",
-            borderWidth: 2,
-            pointRadius: 3,
-            tension: 0.25,
-            fill: true
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          scales: {
-            y: { suggestedMin: 11.5, suggestedMax: 17.5 }
-          }
+      let filtered = allMinuteItems;
+      if (currentLogFilter === "start") {
+        filtered = allMinuteItems.filter(x => Number(x.minute || 0) <= 10);
+      } else if (currentLogFilter === "dock") {
+        const centerMin = getDockFocusMinute(allMinuteItems);
+        filtered = allMinuteItems.filter(x => {
+          const m = Number(x.minute || 0);
+          return m >= centerMin - 10 && m <= centerMin + 10;
+        });
+      } else if (currentLogFilter === "rise") {
+        filtered = allMinuteItems.filter(x => x.delta1m >= 0.05);
+      } else if (currentLogFilter === "end") {
+        filtered = allMinuteItems.slice(-20);
+      }
+
+      const displayList = filtered.slice().reverse();
+      container.innerHTML = displayList.length
+        ? displayList.map(x => {
+            const d1 = x.delta1m;
+            const ds = x.deltaStart;
+            const d1Str = (d1 >= 0 ? "+" : "") + d1.toFixed(2) + "V";
+            const dsStr = (ds >= 0 ? "+" : "") + ds.toFixed(2) + "V";
+            const cls = d1 >= 0.05 ? "tag-up" : (d1 <= -0.05 ? "tag-down" : "tag-flat");
+            const dockHint = (Number(x.minute || 0) >= 10 && d1 >= 0.12) ? " • <b>[Nghi chạm Dock]</b>" : "";
+            return `<div class="item">
+              <b>Phút ${x.minute ?? "--"}</b> (${x.time || "--"}):
+              <b>${x.vNum.toFixed(2)}V</b> (${x.bat_pct ?? 0}%)
+              <span class="${cls}">[Δ1p: ${d1Str} | Δđầu: ${dsStr}]</span>
+              — ${x.note || ""}${dockHint}
+            </div>`;
+          }).join("")
+        : "Không có dòng log phù hợp với bộ lọc này.";
+    }
+
+    function drawVoltageChart(items) {
+      const canvas = document.getElementById("voltageChart");
+      const ctx = canvas.getContext("2d");
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+
+      const padL = 42, padR = 14, padT = 16, padB = 28;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const minV = 11.0, maxV = 18.0;
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 1;
+      ctx.font = "11px Arial";
+      ctx.fillStyle = "#64748b";
+
+      for (let v = 11; v <= 18; v++) {
+        const y = padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(w - padR, y);
+        ctx.stroke();
+        ctx.fillText(v + "V", 6, y + 4);
+      }
+
+      if (!items.length) return;
+
+      ctx.strokeStyle = "#2563eb";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+
+      items.forEach((pt, idx) => {
+        const x = padL + (items.length === 1 ? plotW / 2 : (idx / (items.length - 1)) * plotW);
+        const clampedV = Math.max(minV, Math.min(maxV, pt.vNum));
+        const y = padT + plotH - ((clampedV - minV) / (maxV - minV)) * plotH;
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      const stepLabel = Math.max(1, Math.ceil(items.length / 10));
+      items.forEach((pt, idx) => {
+        const x = padL + (items.length === 1 ? plotW / 2 : (idx / (items.length - 1)) * plotW);
+        const clampedV = Math.max(minV, Math.min(maxV, pt.vNum));
+        const y = padT + plotH - ((clampedV - minV) / (maxV - minV)) * plotH;
+
+        ctx.fillStyle = pt.delta1m >= 0.12 && Number(pt.minute || 0) >= 10 ? "#16a34a" : "#2563eb";
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (idx % stepLabel === 0 || idx === items.length - 1) {
+          ctx.fillStyle = "#475569";
+          ctx.fillText("P" + (pt.minute ?? idx), x - 10, h - 8);
         }
       });
     }
 
     async function loadData() {
       try {
-        const res = await fetch(`${BASE_URL}.json?t=${Date.now()}`);
+        const res = await fetch(DB_URL + "?t=" + Date.now());
         const data = await res.json();
-        if (!data) return;
+        if (!data) {
+          document.getElementById("statusBanner").textContent = "Chưa có dữ liệu trên Firebase.";
+          return;
+        }
 
         const st = data.status || {};
         const warn = Boolean(st.bat_warn);
@@ -159,11 +272,6 @@
         document.getElementById("pctNow").textContent = `${st.bat_pct ?? 0}%`;
         document.getElementById("stateNow").textContent = st.state || "--";
 
-        const cmd = data.command || {};
-        if (cmd.action === "NONE" && cmd.handled_at) {
-          document.getElementById("cmdStatus").textContent = `Lệnh gần nhất đã thực thi lúc: ${cmd.handled_at}`;
-        }
-
         document.getElementById("extraInfo").innerHTML =
           `Cập nhật: <b>${st.updated_at || "--"}</b> | ` +
           `Phiên gần nhất: <b>${st.last_run_min ?? 0} phút</b> (tiêu thụ ${st.last_pct_used ?? 0}%, ` +
@@ -171,14 +279,10 @@
           `Lần kích: ${st.last_action || "--"}`;
 
         const minObj = data.minute_logs || {};
-        const minAll = Object.values(minObj);
-        const minForChart = minAll.slice(-45);
-        renderChart(minForChart);
-
-        const minItems = minAll.slice(-60).reverse();
-        document.getElementById("minuteLogs").innerHTML = minItems.length
-          ? minItems.map(x => `<div class="item"><b>Phút ${x.minute}</b> (${x.time}): <b>${Number(x.voltage).toFixed(2)}V</b> (${x.bat_pct}%) — ${x.note || ""}</div>`).join("")
-          : "Chưa có log từng phút.";
+        const rawMin = Object.values(minObj).slice(-240);
+        allMinuteItems = enrichMinuteItems(rawMin);
+        renderMinuteLogs();
+        drawVoltageChart(allMinuteItems);
 
         const sesObj = data.sessions || {};
         const sesItems = Object.values(sesObj).reverse();
@@ -191,7 +295,7 @@
     }
 
     loadData();
-    setInterval(loadData, 10000);
+    setInterval(loadData, 15000);
   </script>
 </body>
 </html>
