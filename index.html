@@ -20,6 +20,8 @@
     .btn-clean:active { background: #15803d; }
     .btn-dock { background: #0284c7; }
     .btn-dock:active { background: #0369a1; }
+    .btn-save { width: 100%; background: #2563eb; margin-top: 12px; }
+    .btn-save:active { background: #1d4ed8; }
     .meta { font-size: 12.5px; color: #475569; margin-top: 12px; line-height: 1.5; }
     .cmd-msg { font-size: 12.5px; color: #0284c7; margin-top: 8px; font-weight: bold; min-height: 18px; }
 
@@ -34,12 +36,20 @@
     .btn-del { background: #ef4444; color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
     .btn-del:hover { background: #dc2626; }
 
-    .session-logs { display: none; border-top: 1px dashed #cbd5e1; background: #fff; padding: 10px 12px; max-height: 280px; overflow-y: auto; }
+    /* Log đơn giản kiểu web local */
+    .session-logs { display: none; border-top: 1px solid #e2e8f0; background: #fff; padding: 10px 14px; max-height: 280px; overflow-y: auto; }
     .session-item.open .session-logs { display: block; }
-    .log-row { font-size: 13px; line-height: 1.45; padding: 7px 0; border-bottom: 1px dashed #e2e8f0; }
-    .log-row:last-child { border-bottom: none; }
-    .delta { color: #dc2626; font-weight: bold; }
+    .log-row { font-size: 13.5px; line-height: 1.55; color: #1e293b; }
     .empty { font-size: 13.5px; color: #64748b; padding: 6px 0; }
+
+    /* Cài đặt thời gian */
+    .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+    .field-label { display: block; font-size: 12.5px; color: #475569; margin-bottom: 4px; }
+    select { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; background: #fff; color: #0f172a; }
+    .hint { font-size: 12px; color: #64748b; margin-top: 8px; line-height: 1.45; }
+    .check-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13.5px; font-weight: bold; cursor: pointer; }
+    .check-row input { width: 16px; height: 16px; }
+    .cfg-msg { font-size: 12.5px; margin-top: 8px; font-weight: bold; min-height: 18px; color: #16a34a; }
   </style>
 </head>
 <body>
@@ -75,11 +85,50 @@
         <div class="empty">Đang tải...</div>
       </div>
     </div>
+
+    <div class="card">
+      <h3>Giờ chạy tự động mỗi ngày (GMT+7)</h3>
+      <div class="time-grid">
+        <div>
+          <label class="field-label" for="schedHour">Giờ (00–23)</label>
+          <select id="schedHour"></select>
+        </div>
+        <div>
+          <label class="field-label" for="schedMin">Phút (00–59)</label>
+          <select id="schedMin"></select>
+        </div>
+      </div>
+      <div class="hint">Phút reset mỗi giờ = (phút CLEAN + 3) % 60; tự tạm ngưng trong suốt phiên quét.</div>
+      <label class="check-row">
+        <input type="checkbox" id="schedEnabled" checked />
+        <span>Bật hẹn giờ tự động hằng ngày</span>
+      </label>
+      <button class="btn btn-save" onclick="saveScheduleConfig()">LƯU CẤU HÌNH</button>
+      <div id="cfgMsg" class="cfg-msg"></div>
+    </div>
   </div>
 
   <script>
     const DB_BASE = "https://quan-ly-irobot-default-rtdb.asia-southeast1.firebasedatabase.app/roomba536";
     let openSessionKeys = new Set();
+    let configInitialized = false;
+
+    function initTimeSelects() {
+      const hSel = document.getElementById("schedHour");
+      const mSel = document.getElementById("schedMin");
+      for (let h = 0; h < 24; h++) {
+        const opt = document.createElement("option");
+        opt.value = h;
+        opt.textContent = String(h).padStart(2, "0");
+        hSel.appendChild(opt);
+      }
+      for (let m = 0; m < 60; m++) {
+        const opt = document.createElement("option");
+        opt.value = m;
+        opt.textContent = String(m).padStart(2, "0");
+        mSel.appendChild(opt);
+      }
+    }
 
     async function sendCmd(action) {
       const msg = document.getElementById("cmdMsg");
@@ -94,6 +143,34 @@
         msg.textContent = `Đã gửi lệnh ${action}. Chờ ESP32 phản hồi (5-10s)...`;
       } catch (err) {
         msg.textContent = "Lỗi gửi lệnh: " + err.message;
+      }
+    }
+
+    async function saveScheduleConfig() {
+      const msg = document.getElementById("cfgMsg");
+      const sched_hour = Number(document.getElementById("schedHour").value);
+      const sched_minute = Number(document.getElementById("schedMin").value);
+      const sched_enabled = document.getElementById("schedEnabled").checked;
+
+      msg.style.color = "#2563eb";
+      msg.textContent = "Đang lưu cấu hình lên Firebase...";
+      try {
+        const res = await fetch(`${DB_BASE}/config.json`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sched_hour,
+            sched_minute,
+            sched_enabled,
+            updated_at: new Date().toLocaleString("vi-VN")
+          })
+        });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        msg.style.color = "#16a34a";
+        msg.textContent = `Đã lưu lịch ${String(sched_hour).padStart(2, "0")}:${String(sched_minute).padStart(2, "0")} (${sched_enabled ? "Bật" : "Tắt"}).`;
+      } catch (err) {
+        msg.style.color = "#dc2626";
+        msg.textContent = "Lỗi lưu cấu hình: " + err.message;
       }
     }
 
@@ -122,16 +199,17 @@
       const items = Object.values(logsObj);
       if (!items.length) return `<div class="empty">Phiên này chưa có dữ liệu log từng phút.</div>`;
 
-      // Sắp xếp mới nhất lên trên
-      items.sort((a, b) => (b.minute ?? 0) - (a.minute ?? 0));
+      items.sort((a, b) => (a.minute ?? 0) - (b.minute ?? 0));
 
       return items.map(x => {
         const v = Number(x.voltage ?? 0).toFixed(2);
         const pct = x.bat_pct ?? 0;
-        const deltaHtml = (x.delta_1m !== undefined || x.delta_start !== undefined)
-          ? ` <span class="delta">[Δ1p: ${x.delta_1m ?? "--"} | Δđầu: ${x.delta_start ?? "--"}]</span>`
-          : "";
-        return `<div class="log-row"><b>Phút ${x.minute ?? "?"}</b> (${x.time || ""}): <b>${v}V</b> (${pct}%)${deltaHtml} — ${x.note || ""}</div>`;
+        const label = x.label || (x.minute !== undefined ? `Phút ${x.minute}` : "Mốc");
+        const noteText = x.note ? `: ${x.note}` : `: ${v}V (${pct}%)`;
+        const line = x.minute !== undefined && x.voltage !== undefined && !x.only_note
+          ? `${label}: ${v}V (${pct}%)`
+          : `${label}${noteText}`;
+        return `<div class="log-row">${line}</div>`;
       }).join("");
     }
 
@@ -155,6 +233,15 @@
           `${Number(st.last_v_start ?? 0).toFixed(1)}V → ${Number(st.last_v_end ?? 0).toFixed(1)}V) | ` +
           `Lần kích: ${st.last_action || "--"}`;
 
+        // Đồng bộ ô cài đặt thời gian lần đầu (tránh ghi đè khi bạn đang chọn)
+        const cfg = data.config || {};
+        if (!configInitialized && (cfg.sched_hour !== undefined || cfg.sched_minute !== undefined || cfg.sched_enabled !== undefined)) {
+          document.getElementById("schedHour").value = cfg.sched_hour ?? 6;
+          document.getElementById("schedMin").value = cfg.sched_minute ?? 45;
+          document.getElementById("schedEnabled").checked = cfg.sched_enabled !== false;
+          configInitialized = true;
+        }
+
         const sesObj = data.sessions || {};
         const fallbackMinuteLogs = data.minute_logs || null;
         const entries = Object.entries(sesObj).reverse();
@@ -166,8 +253,6 @@
         }
 
         container.innerHTML = entries.map(([key, s], idx) => {
-          // Ưu tiên log con lưu trong từng session (s.minute_logs);
-          // với phiên mới nhất nếu ESP32 chưa tách nhánh thì tạm lấy data.minute_logs
           const logsData = s.minute_logs || (idx === 0 ? fallbackMinuteLogs : null);
           const isOpen = openSessionKeys.has(key);
           return `
@@ -191,6 +276,7 @@
       }
     }
 
+    initTimeSelects();
     loadData();
     setInterval(loadData, 15000);
   </script>
